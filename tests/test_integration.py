@@ -194,7 +194,7 @@ class TestIntegration(unittest.TestCase):
             with open(amp_depths, "r") as f:
                 next(f)  # Skip header
                 for line in f:
-                    chrom, amplicon, mean_depth = line.strip().split("\t")
+                    chrom, amplicon, pre_depth, mean_depth = line.strip().split("\t")
                     self.assertEqual(chrom, "MN908947.3")
                     self.assertIn(
                         amplicon,
@@ -206,6 +206,8 @@ class TestIntegration(unittest.TestCase):
                         ],
                     )
                     self.assertTrue(float(mean_depth) > 0)
+                    # without --normalise nothing is subsampled
+                    self.assertEqual(pre_depth, mean_depth)
 
     def test_align_trim_require_full_length(self):
         with tempfile.TemporaryDirectory(
@@ -341,7 +343,7 @@ class TestIntegration(unittest.TestCase):
             with open(amp_depths, "r") as f:
                 next(f)  # Skip header
                 for line in f:
-                    chrom, amplicon, mean_depth = line.strip().split("\t")
+                    chrom, amplicon, pre_depth, mean_depth = line.strip().split("\t")
                     self.assertEqual(chrom, "MN908947.3")
                     self.assertIn(
                         amplicon,
@@ -386,7 +388,7 @@ class TestIntegration(unittest.TestCase):
             with open(amp_depths, "r") as f:
                 next(f)  # Skip header
                 for line in f:
-                    chrom, amplicon, mean_depth = line.strip().split("\t")
+                    chrom, amplicon, pre_depth, mean_depth = line.strip().split("\t")
                     self.assertEqual(chrom, "MN908947.3")
                     self.assertIn(
                         amplicon,

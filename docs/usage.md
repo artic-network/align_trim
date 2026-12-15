@@ -21,7 +21,7 @@ The tool reads alignment data from either a SAM/BAM file or stdin and outputs tr
 
 - `--normalise`, `-n` : Normalise to target depth N per amplicon using a greedy per-read algorithm. Each read (or read pair) is kept only if it brings the amplicon depth closer to the target. Depth is counted in fragments: a read pair counts once where its mates overlap, so N means N fragments for both single-end and paired-end data. Use 0 for no normalisation (default: 0)
 - `--min-mapq`, `-m` : Minimum mapping quality to keep an aligned read (default: 20)
-- `--primer-match-threshold`, `-p` : Maximum distance in bases between a read end and a primer 5' end for the read to be assigned to that primer. Aligners soft-clip barcodes and adapters, so genuine amplicon reads end within a few bases of the primer. The same value is used by the `--qc-prefix` reports to decide whether a read end is at a primer (default: 5)
+- `--primer-match-threshold`, `-p` : Maximum distance in bases between a read end and a primer 5' end for the read to be assigned to that primer. Aligners soft-clip barcodes and adapters, so genuine amplicon reads end within a few bases of the primer. The same value is used by the `--qc-prefix` reports to decide whether a read end is at a primer (default: 15)
 
 ### Primer and read handling
 
@@ -32,7 +32,7 @@ The tool reads alignment data from either a SAM/BAM file or stdin and outputs tr
 ### Output and reporting
 
 - `--report`, `-r` : Output detailed report TSV to specified filepath. See [outputs](outputs.md#per-read-report)
-- `--amp-depth-report`, `-a` : Output mean fragment depth for each amplicon as TSV to specified filepath. See [outputs](outputs.md#amplicon-depth-report)
+- `--amp-depth-report`, `-a` : Output mean fragment depth for each amplicon, before and after normalisation, as TSV to specified filepath. See [outputs](outputs.md#amplicon-depth-report)
 - `--qc-prefix` : Output per-position genome coverage and amplicon QC reports as `PREFIX.<name>.tsv`. Genome coverage summary statistics (% genome covered at >=1x, >=10x, >=20x, >=100x, >=1000x) and a one line summary per QC report are printed to stderr. See [outputs](outputs.md#genome-coverage-report) and [QC reports](qc-reports.md)
 - `--rejected-output FILE` : Also write the reads which were removed to FILE (.bam or .sam), as they were read in (untrimmed) and tagged with the reason. See [outputs](outputs.md#rejected-reads)
 - `--no-read-groups` : Do not divide reads into pool-based read groups in SAM/BAM output
@@ -61,7 +61,7 @@ Set `NO_COLOR=1` to turn off colour in a terminal, or `FORCE_COLOR=1` to keep it
 
 ```
 == Run ==
-align_trim 2.0.0
+align_trim 2.1.0
   input   sample.sorted.bam (paired-end)
   scheme  primer.bed (48 amplicons, 1 reference)
   output  trimmed.bam

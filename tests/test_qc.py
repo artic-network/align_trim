@@ -28,6 +28,7 @@ from align_trim.main import (
 )
 from align_trim.qc import (
     AMPLICON_REASONS,
+    DEFAULT_PRIMER_MATCH_THRESHOLD,
     INS_IDX,
     QC,
     base_frequencies,
@@ -202,15 +203,16 @@ class TestClassifyPrimerPair(unittest.TestCase):
             self.assertEqual(classify_primer_pair(p1, p2), expected)
 
     def test_overlap_product_requires_primer_ends(self):
-        """An overlap product must start and end within the threshold (default 5) of the primer 5' ends"""
-        left = Primer(CHROM, 6, 2, start=1000, end=1022)
-        right = Primer(CHROM, 5, 1, start=1080, end=1100)
+        """An overlap product must start and end within the default threshold of the primer 5' ends"""
+        t = DEFAULT_PRIMER_MATCH_THRESHOLD
+        left = Primer(CHROM, 6, 2, start=1000, end=1030)
+        right = Primer(CHROM, 5, 1, start=1070, end=1100)
         cases = [
             ((1000, 1100), "at_overlap_primers"),
-            ((1005, 1095), "at_overlap_primers"),
-            ((995, 1105), "at_overlap_primers"),
-            ((1006, 1100), "inside_overlap"),
-            ((1000, 1094), "inside_overlap"),
+            ((1000 + t, 1100 - t), "at_overlap_primers"),
+            ((1000 - t, 1100 + t), "at_overlap_primers"),
+            ((1000 + t + 1, 1100), "inside_overlap"),
+            ((1000, 1100 - t - 1), "inside_overlap"),
         ]
         for (start, end), expected in cases:
             self.assertEqual(
@@ -690,7 +692,7 @@ class TestQCIntegration(unittest.TestCase):
 
 
 class TestFragmentNormalisation(unittest.TestCase):
-    def amp_depths(self, tempdir, normalise):
+    def amp_depths(self, tempdir, normalise, column="post"):
         path = pathlib.Path(tempdir) / f"amp_{normalise}.tsv"
         args = create_args(
             output=(pathlib.Path(tempdir) / f"out_{normalise}.bam").absolute(),
@@ -700,7 +702,10 @@ class TestFragmentNormalisation(unittest.TestCase):
             normalise=normalise,
         )
         go(args)
-        return {r["amplicon"]: float(r["mean_fragment_depth"]) for r in read_tsv(path)}
+        return {
+            r["amplicon"]: float(r[f"{column}_normalisation_mean_fragment_depth"])
+            for r in read_tsv(path)
+        }
 
     def test_paired_normalisation_counts_fragments(self):
         with tempfile.TemporaryDirectory(dir="tests", suffix="-fragments") as tempdir:
@@ -714,6 +719,29 @@ class TestFragmentNormalisation(unittest.TestCase):
             keep_all = self.amp_depths(tempdir, 1_000_000)
             for amplicon, depth in no_norm.items():
                 self.assertAlmostEqual(depth, keep_all[amplicon], places=6)
+
+    def test_amp_depth_report_pre_normalisation(self):
+        """The pre-normalisation column is the unnormalised depth, and normalisation only removes fragments"""
+        with tempfile.TemporaryDirectory(
+            dir="tests", suffix="-amp-depth-pre"
+        ) as tempdir:
+            no_norm = self.amp_depths(tempdir, 0)
+            pre = self.amp_depths(tempdir, 100, column="pre")
+            post = self.amp_depths(tempdir, 100, column="post")
+            self.assertEqual(pre.keys(), no_norm.keys())
+            for amplicon, depth in no_norm.items():
+                self.assertAlmostEqual(pre[amplicon], depth, places=6)
+                self.assertLessEqual(post[amplicon], pre[amplicon])
+            self.assertTrue(any(post[a] < pre[a] for a in pre))
+
+    def test_amp_depth_report_without_normalise(self):
+        """Without --normalise nothing is subsampled, so post-normalisation equals pre-normalisation"""
+        with tempfile.TemporaryDirectory(
+            dir="tests", suffix="-amp-depth-no-norm"
+        ) as tempdir:
+            pre = self.amp_depths(tempdir, 0, column="pre")
+            post = self.amp_depths(tempdir, 0, column="post")
+            self.assertEqual(pre, post)
 
 
 def primary_records(path):

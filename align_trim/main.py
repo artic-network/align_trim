@@ -565,10 +565,12 @@ def handle_segments(
                 segment.reference_start : segment.reference_end
             ] += 1
 
-        # If not normalising, write the segment to the output file and add it to amplicon depth numpy array
+        # pre-normalisation amplicon depth counts every fragment passing filtering and trimming
+        add_fragment_depth(amp_depths[chrom][amplicon], segments, p1.start)
+
+        # If not normalising, write the segment to the output file
         if not args.normalise:
             outfile_writer.write(segment)
-            add_fragment_depth(amp_depths[chrom][amplicon], segments, p1.start)
             if qc is not None:
                 qc.kept(segments, chrom, amplicon, correctly_paired)
 
@@ -644,11 +646,13 @@ def handle_segments(
                     seg.reference_start : seg.reference_end
                 ] += 1
 
-        # If not normalising, write the segments to the output file and add the fragment to amplicon depth numpy array
+        # pre-normalisation amplicon depth counts every fragment passing filtering and trimming
+        add_fragment_depth(amp_depths[chrom][amplicon], segments, p1.start)
+
+        # If not normalising, write the segments to the output file
         if not args.normalise:
             outfile_writer.write(segment1)
             outfile_writer.write(segment2)
-            add_fragment_depth(amp_depths[chrom][amplicon], segments, p1.start)
             if qc is not None:
                 qc.kept(segments, chrom, amplicon, correctly_paired)
 
@@ -790,6 +794,45 @@ def create_primer_lookup(
 
 
 COVERAGE_THRESHOLDS = [1, 10, 20, 100, 1000]
+
+
+def write_amp_depth_report(filepath, pre_depths, post_depths=None):
+    """Write the mean fragment depth of each amplicon before and after normalisation.
+
+    Args:
+        filepath: output TSV path
+        pre_depths (dict): {chrom: {amplicon: depth array}} of every fragment passing filtering and trimming
+        post_depths (dict | None): {(chrom, amplicon): depth array} of fragments kept by --normalise, or None
+            when not normalising, in which case the output is the pre-normalisation set
+    """
+    with open(filepath, "w") as fh:
+        writer = csv.DictWriter(
+            fh,
+            fieldnames=[
+                "chrom",
+                "amplicon",
+                "pre_normalisation_mean_fragment_depth",
+                "post_normalisation_mean_fragment_depth",
+            ],
+            delimiter="\t",
+        )
+        writer.writeheader()
+        for chrom, chrom_amps in pre_depths.items():
+            for amplicon, depths in chrom_amps.items():
+                pre = np.mean(depths)
+                post = (
+                    pre
+                    if post_depths is None
+                    else np.mean(post_depths[(chrom, amplicon)])
+                )
+                writer.writerow(
+                    {
+                        "chrom": chrom,
+                        "amplicon": amplicon,
+                        "pre_normalisation_mean_fragment_depth": pre,
+                        "post_normalisation_mean_fragment_depth": post,
+                    }
+                )
 
 
 def write_genome_coverage(filepath, genome_coverage, label=None):
@@ -1006,12 +1049,6 @@ def go(args):
             np.zeros(amp.length, dtype=int),  # type: ignore
         )
 
-    # Initialise the mean depths dictionary, this will get stomped over if normalisation is requested
-    mean_amp_depths = {}
-    for chrom in amplicons:
-        for amplicon in amplicons[chrom]:
-            mean_amp_depths[(chrom, amplicon)] = 0
-
     # Create a lookup table for primer location
     ref_lengths = [(r, infile.get_reference_length(r)) for r in infile.references]
     primer_lookup = create_primer_lookup(
@@ -1095,32 +1132,6 @@ def go(args):
                 else:
                     _skip(qc, "by_normalise", chrom, amplicon, rejected, originals)
 
-        if args.normalise:
-            mean_amp_depths = {k: np.mean(v["depth"]) for k, v in norm_state.items()}
-        else:
-            mean_amp_depths = {}
-            for chrom, chrom_amps in amp_depths.items():
-                for amplicon, depths in chrom_amps.items():
-                    mean_amp_depths[(chrom, amplicon)] = np.mean(depths)
-
-        # write mean amplicon depths to file
-        if args.amp_depth_report:
-            with open(args.amp_depth_report, "w") as amp_depth_report_fh:
-                writer = csv.DictWriter(
-                    amp_depth_report_fh,
-                    fieldnames=["chrom", "amplicon", "mean_fragment_depth"],
-                    delimiter="\t",
-                )
-                writer.writeheader()
-                for (chrom, amplicon), depth in mean_amp_depths.items():
-                    writer.writerow(
-                        {
-                            "chrom": chrom,
-                            "amplicon": amplicon,
-                            "mean_fragment_depth": depth,
-                        }
-                    )
-
     else:
         # iterate over the alignment segments in the input SAM file
         for segment in chained_iterator:
@@ -1167,34 +1178,12 @@ def go(args):
                 else:
                     _skip(qc, "by_normalise", chrom, amplicon, rejected, originals)
 
-        # normalise if requested
-        if args.normalise:
-            mean_amp_depths = {k: np.mean(v["depth"]) for k, v in norm_state.items()}
-
-        else:
-            mean_amp_depths = {}
-            for chrom, chrom_amps in amp_depths.items():
-                for amplicon, depths in chrom_amps.items():
-                    mean_amp_depths[(chrom, amplicon)] = np.mean(depths)
-
-        # write mean amplicon depths to file
-        if args.amp_depth_report:
-            with open(args.amp_depth_report, "w") as amp_depth_report_fh:
-                writer = csv.DictWriter(
-                    amp_depth_report_fh,
-                    fieldnames=["chrom", "amplicon", "mean_fragment_depth"],
-                    delimiter="\t",
-                )
-                writer.writeheader()
-
-                for (chrom, amplicon), depth in mean_amp_depths.items():
-                    writer.writerow(
-                        {
-                            "chrom": chrom,
-                            "amplicon": amplicon,
-                            "mean_fragment_depth": depth,
-                        }
-                    )
+    if args.amp_depth_report:
+        write_amp_depth_report(
+            args.amp_depth_report,
+            amp_depths,
+            {k: v["depth"] for k, v in norm_state.items()} if args.normalise else None,
+        )
 
     progress.done(f"{n_pairs:,} proper pairs" if paired else None)
 
@@ -1273,7 +1262,7 @@ def main():
         "--amp-depth-report",
         "-a",
         type=Path,
-        help="Output amplicon depth TSV (mean fragment depth per amplicon) to filepath",
+        help="Output amplicon depth TSV (mean fragment depth per amplicon, before and after normalisation) to filepath",
     )
     parser.add_argument(
         "--qc-prefix",

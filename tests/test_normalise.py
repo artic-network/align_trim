@@ -1,4 +1,5 @@
 import argparse
+import csv
 import pathlib
 import tempfile
 import unittest
@@ -38,15 +39,12 @@ def create_args(**kwargs):
     return argparse.Namespace(**defaults)
 
 
-def read_amp_depths(path):
-    """Parse an amp_depth_report TSV into {amplicon: mean_depth}."""
-    depths = {}
+def read_amp_depths(path, column="post_normalisation_mean_fragment_depth"):
+    """Parse an amp_depth_report TSV into {amplicon: mean_depth} for one depth column."""
     with open(path) as f:
-        next(f)  # skip header
-        for line in f:
-            _, amplicon, mean_depth = line.strip().split("\t")
-            depths[amplicon] = float(mean_depth)
-    return depths
+        return {
+            r["amplicon"]: float(r[column]) for r in csv.DictReader(f, delimiter="\t")
+        }
 
 
 def count_reads(sam_path):

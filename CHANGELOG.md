@@ -4,7 +4,14 @@ All notable changes to align_trim are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0]
+## [2.1.0]
+
+### Changed
+
+- **Breaking:** the `--amp-depth-report` column `mean_fragment_depth` is replaced by `pre_normalisation_mean_fragment_depth` and `post_normalisation_mean_fragment_depth`, giving each amplicon's fragment depth before and after `--normalise` subsampling. Without `--normalise` the two are equal. Read `post_normalisation_mean_fragment_depth` for the value `mean_fragment_depth` gave. See [amplicon depth report](docs/outputs.md#amplicon-depth-report).
+- The `--primer-match-threshold` default is now 15 (previously 5). Barcode and adapter bases can align a few bases past a primer's 5' end, so at 5 some reads missed their own amplicon's primer and were given a neighbouring amplicon's primer instead. On the paired-end test data this keeps about 0.2% more read pairs; single-end ONT test output is unchanged.
+
+## [2.0.0] - 2026-11-19
 
 This release changes which reads are kept and how paired-end data is normalised, so trimmed output will differ from 1.2.0 for the same command. See **Changed** before upgrading a pipeline.
 
@@ -67,7 +74,8 @@ This release changes which reads are kept and how paired-end data is normalised,
 
 Initial release of align_trim as a standalone package. It was originally developed for primer trimming in [artic-network/fieldbioinformatics](https://github.com/artic-network/fieldbioinformatics).
 
-[2.0.0]: https://github.com/artic-network/align_trim/compare/1.2.0...HEAD
+[2.1.0]: https://github.com/artic-network/align_trim/compare/2.0.0...HEAD
+[2.0.0]: https://github.com/artic-network/align_trim/compare/1.2.0...2.0.0
 [1.2.0]: https://github.com/artic-network/align_trim/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/artic-network/align_trim/compare/1.0.2...1.1.0
 [1.0.2]: https://github.com/artic-network/align_trim/compare/1.0.1...1.0.2
