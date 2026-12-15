@@ -15,7 +15,13 @@ When using `--report`, a tab-separated file is generated with the following colu
 
 ## Amplicon depth report
 
-`--amp-depth-report` writes the depth of each amplicon with columns `chrom`, `amplicon` and `mean_fragment_depth`. Depth is counted in fragments (a read pair counts once where its mates overlap), the same unit used by `--normalise`. The mean is taken over the full amplicon including primer sites.
+`--amp-depth-report` writes the depth of each amplicon with columns:
+
+- `chrom`, `amplicon`
+- `pre_normalisation_mean_fragment_depth`: depth of all fragments passing filtering and trimming, before `--normalise` subsampling
+- `post_normalisation_mean_fragment_depth`: depth of the fragments in the trimmed output. Without `--normalise` nothing is subsampled, so this equals the pre-normalisation depth
+
+Depth is counted in fragments (a read pair counts once where its mates overlap), the same unit used by `--normalise`. The mean is taken over the full amplicon including primer sites.
 
 ## Genome coverage report
 

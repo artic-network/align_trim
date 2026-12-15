@@ -55,7 +55,7 @@ SPLIT_TYPES = ["amplicon_chimera", "joined_inside_amplicon", "low_mapq_part"]
 
 # default --primer-match-threshold: max distance (bp) between a read end and a primer 5' end (or amplicon end) for
 # the end to count as at that primer, used for primer lookup and every QC end check
-DEFAULT_PRIMER_MATCH_THRESHOLD = 5
+DEFAULT_PRIMER_MATCH_THRESHOLD = 15
 
 # bases of soft-clipped barcode/adapter allowed for, beyond the primer itself, when scanning read ends for primer k-mers
 SCAN_ADAPTER_FLANK = 35
